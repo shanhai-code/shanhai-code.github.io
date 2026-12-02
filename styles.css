@@ -246,6 +246,7 @@ body.zen-mode #hud-layer {
   width: 15px;
   height: 15px;
   flex-shrink: 0;
+  pointer-events: none;
 }
 
 #wave-canvas {
@@ -969,7 +970,9 @@ body.zen-mode .zen-restore-pill:hover {
   }
 
   .glass-btn {
-    height: 32px;
+    height: 34px;
+    min-width: 34px;
+    justify-content: center;
     padding: 0 10px;
     font-size: 12px;
   }
