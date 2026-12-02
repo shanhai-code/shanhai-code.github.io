@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>山海 · 星境 | ShanHai Code</title>
+  <meta name="description" content="山海·星境 — 东方水墨意境 × 实时 3D 交互粒子宇宙 × 个人数字星图。" />
+  <meta property="og:title" content="山海 · 星境 | ShanHai Code" />
+  <meta property="og:description" content="东临沧海，昆仑问道，璇玑星穹，归墟化境。可交互的东方美学粒子宇宙。" />
+  <meta property="og:type" content="website" />
+  <meta name="theme-color" content="#070a10" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='6' width='52' height='52' rx='10' fill='%23c94038'/%3E%3Crect x='11' y='11' width='42' height='42' rx='6' fill='none' stroke='%23f6efe2' stroke-width='2' opacity='0.8'/%3E%3Ctext x='32' y='29' text-anchor='middle' font-size='18' font-family='serif' font-weight='bold' fill='%23f6efe2'%3E%E5%B1%B1%3C/text%3E%3Ctext x='32' y='47' text-anchor='middle' font-size='18' font-family='serif' font-weight='bold' fill='%23f6efe2'%3E%E6%B5%B7%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- 底层 WebGL 水墨云海与上层 3D 交互粒子宇宙 -->
+  <canvas id="bg-canvas" aria-hidden="true"></canvas>
+  <canvas id="particle-canvas" aria-hidden="true"></canvas>
+
+  <!-- 水墨开场序幕 -->
+  <div id="intro-veil" role="button" tabindex="0" aria-label="点击进入山海星境">
+    <div class="intro-inner">
+      <div class="seal-stamp intro-seal" aria-hidden="true">
+        <span>山</span>
+        <span>海</span>
+      </div>
+      <h1 class="intro-title">山海 · 星境</h1>
+      <p class="intro-sub">SHANHAI UNIVERSE</p>
+      <p class="intro-hint">轻触任意处入画</p>
+    </div>
+  </div>
+
+  <!-- 主界面 HUD -->
+  <div id="hud-layer">
+    <!-- 顶部栏 -->
+    <header class="topbar">
+      <a href="https://github.com/shanhai-code" target="_blank" rel="noopener noreferrer" class="brand-badge" title="访问 GitHub 主页">
+        <span class="seal-stamp mini-seal" aria-hidden="true">山海</span>
+        <span class="brand-text">
+          <span class="brand-name">SHANHAI-CODE</span>
+          <span class="brand-tag">数字山海 · 星图</span>
+        </span>
+      </a>
+
+      <nav class="top-actions" aria-label="功能控制">
+        <button id="btn-audio" class="glass-btn" type="button" title="开启/关闭五声音景 (M)">
+          <canvas id="wave-canvas" width="28" height="14" aria-hidden="true"></canvas>
+          <span>听澜</span>
+        </button>
+        <button id="btn-profile" class="glass-btn" type="button" title="打开个人名片 (P)">
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+            <circle cx="12" cy="8" r="4" />
+            <path d="M4.5 20a7.5 7.5 0 0 1 15 0" stroke-linecap="round" />
+          </svg>
+          <span>名片</span>
+        </button>
+        <button id="btn-capture" class="glass-btn" type="button" title="导出高清带落款壁纸 (S)">
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+            <rect x="3" y="5" width="18" height="14" rx="2.5" />
+            <circle cx="12" cy="12" r="3.5" />
+          </svg>
+          <span>留影</span>
+        </button>
+        <button id="btn-zen" class="glass-btn" type="button" title="禅境模式，隐藏界面 (H)">
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z" />
+            <circle cx="12" cy="12" r="2.6" />
+          </svg>
+          <span>禅境</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- 左侧意境铭文 -->
+    <aside class="realm-inscription" aria-live="polite">
+      <div class="inscription-meta">
+        <span id="realm-index" class="realm-num">01</span>
+        <span class="meta-divider"></span>
+        <span id="realm-en" class="realm-en">CANGHAI · ABYSSAL TIDE</span>
+      </div>
+      <div class="inscription-body">
+        <h2 id="realm-title" class="realm-title">沧海</h2>
+        <p id="realm-poem" class="realm-poem">东临沧海，星汉灿烂<br />潮生明月，万象澄明</p>
+      </div>
+      <p class="gesture-tip">轻点泛涟漪 · 长按聚星海 · 滚轮或 1-4 切境</p>
+    </aside>
+
+    <!-- 底部悬浮意境切换条 -->
+    <nav class="realm-dock" aria-label="意境切换">
+      <button class="dock-item active" data-realm="0" type="button">
+        <span class="dock-idx">01</span>
+        <span class="dock-name">沧海</span>
+      </button>
+      <button class="dock-item" data-realm="1" type="button">
+        <span class="dock-idx">02</span>
+        <span class="dock-name">昆仑</span>
+      </button>
+      <button class="dock-item" data-realm="2" type="button">
+        <span class="dock-idx">03</span>
+        <span class="dock-name">星穹</span>
+      </button>
+      <button class="dock-item" data-realm="3" type="button">
+        <span class="dock-idx">04</span>
+        <span class="dock-name">归墟</span>
+      </button>
+    </nav>
+
+    <!-- 右下角山海灵签按钮 -->
+    <div class="corner-oracle">
+      <button id="btn-oracle" class="oracle-btn" type="button" title="抽取今日山海灵签 (K)">
+        <span class="oracle-seal">问卜</span>
+        <span class="oracle-label">山海灵签</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 禅境模式恢复提示 -->
+  <button id="zen-restore" class="zen-restore-pill" type="button">
+    按 H / Esc 或点此退出禅境
+  </button>
+
+  <!-- 轻提示 Toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- 个人名片侧滑抽屉 -->
+  <div id="drawer-backdrop" class="backdrop hidden"></div>
+  <aside id="profile-drawer" class="profile-drawer hidden" aria-label="个人名片" aria-hidden="true">
+    <div class="drawer-header">
+      <span class="drawer-kicker">SHANHAI · ARCHIVE</span>
+      <button id="btn-close-drawer" class="icon-close" type="button" aria-label="关闭名片">✕</button>
+    </div>
+
+    <div class="profile-hero">
+      <div class="avatar-ring">
+        <img id="profile-avatar" src="https://github.com/shanhai-code.png" alt="shanhai-code" />
+      </div>
+      <div class="profile-identity">
+        <h3 id="profile-name">山海 · ShanHai</h3>
+        <p id="profile-handle">@shanhai-code</p>
+      </div>
+      <button id="btn-edit-profile" class="mini-pill-btn" type="button">编辑名片</button>
+    </div>
+
+    <p id="profile-bio" class="profile-bio">
+      于山海之间写代码，在星辰之外造宇宙。探索前端图形、交互美学与无限可能。
+    </p>
+
+    <div id="profile-tags" class="profile-tags">
+      <span class="tag-chip">WebGL / Shaders</span>
+      <span class="tag-chip">Creative Coding</span>
+      <span class="tag-chip">东方数字美学</span>
+      <span class="tag-chip">Open Source</span>
+    </div>
+
+    <!-- 在线编辑名片表单 -->
+    <form id="profile-edit-form" class="edit-form hidden">
+      <label>
+        <span>显示名称</span>
+        <input id="input-name" type="text" maxlength="32" placeholder="例如：山海 · ShanHai" />
+      </label>
+      <label>
+        <span>个人签名</span>
+        <textarea id="input-bio" rows="3" maxlength="140" placeholder="写一句属于你的山海格言..."></textarea>
+      </label>
+      <label>
+        <span>星徽标签（用逗号分隔）</span>
+        <input id="input-tags" type="text" maxlength="100" placeholder="WebGL, AI, 设计, 独立开发" />
+      </label>
+      <div class="edit-actions">
+        <button id="btn-save-profile" class="primary-gold-btn" type="submit">保存本地</button>
+        <button id="btn-reset-profile" class="ghost-btn" type="button">恢复默认</button>
+      </div>
+    </form>
+
+    <!-- GitHub 实时数据 -->
+    <div class="github-section">
+      <div class="section-head">
+        <span>GitHub 星图动态</span>
+        <a id="github-link" href="https://github.com/shanhai-code" target="_blank" rel="noopener noreferrer">前往主页 ↗</a>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <strong id="stat-repos">--</strong>
+          <span>公开仓库</span>
+        </div>
+        <div class="stat-box">
+          <strong id="stat-followers">--</strong>
+          <span>关注者</span>
+        </div>
+        <div class="stat-box">
+          <strong id="stat-stars">--</strong>
+          <span>星标总数</span>
+        </div>
+      </div>
+      <div id="repo-list" class="repo-list">
+        <div class="repo-empty">正在感应星图数据...</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 山海灵签弹窗 -->
+  <div id="oracle-modal" class="oracle-modal hidden" role="dialog" aria-modal="true" aria-labelledby="oracle-title">
+    <div class="oracle-card">
+      <button id="btn-close-oracle" class="icon-close modal-close" type="button" aria-label="关闭灵签">✕</button>
+      <div class="oracle-top">
+        <span id="oracle-rank" class="oracle-rank">上上签</span>
+        <span id="oracle-beast" class="oracle-beast">神兽 · 鲲鹏</span>
+      </div>
+      <h3 id="oracle-title" class="oracle-title">扶摇直上</h3>
+      <p id="oracle-poem" class="oracle-poem">
+        北冥有鱼，化羽垂天<br />
+        不惧风浪，直上九重
+      </p>
+      <div class="oracle-yiji">
+        <div class="yiji-row"><span class="yi-badge">宜</span><span id="oracle-yi">重构积弊 · 放手一搏</span></div>
+        <div class="ji-row"><span class="ji-badge">忌</span><span id="oracle-ji">瞻前顾后 · 墨守成规</span></div>
+      </div>
+      <p id="oracle-note" class="oracle-note">今日灵感：你的思路正处于破局前夜，大胆落笔即可成章。</p>
+      <div class="oracle-actions">
+        <button id="btn-redraw-oracle" class="primary-gold-btn" type="button">再求一签</button>
+        <button id="btn-save-oracle" class="ghost-btn" type="button">保存签卡</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
