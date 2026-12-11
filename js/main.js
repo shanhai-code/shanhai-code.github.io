@@ -1,9 +1,11 @@
-/* 页面渲染、交互、日记创作、相册上传、留言板与站长工作台 */
+/* 页面渲染、交互、Firebase 云端实时同步与本地降级存储 */
 (function () {
   const store = window.SITE_STORE;
   if (!store) return;
+  const cloud = window.SITE_CLOUD || null;
 
   const GITHUB_REPO = "shanhai-code/shanhai-code.github.io";
+  const CLOUD_LIKES_KEY = "shanhai_cloud_likes";
 
   const ICONS = {
     listening: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
@@ -15,8 +17,13 @@
     link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>'
   };
 
-  let site = store.getMergedSite();
+  let baseSite = store.getMergedSite();
+  let cloudPosts = [];
+  let cloudPhotos = [];
+  let cloudGuestbook = [];
+  let cloudMeta = null;
   let remoteIssues = [];
+
   let searchQuery = "";
   let activeTag = "全部";
   let activePhotoIndex = 0;
@@ -40,7 +47,7 @@
     stack.appendChild(item);
     setTimeout(() => {
       item.remove();
-    }, 3200);
+    }, 3400);
   }
 
   function onStorageQuotaError() {
@@ -49,14 +56,113 @@
 
   function todayISO() {
     const d = new Date();
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    return `${y}-${m}-${day}`;
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+
+  function loadCloudLikesMap() {
+    try {
+      return JSON.parse(localStorage.getItem(CLOUD_LIKES_KEY) || "{}") || {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function saveCloudLikeState(docId, liked) {
+    try {
+      const map = loadCloudLikesMap();
+      if (liked) map[docId] = true;
+      else delete map[docId];
+      localStorage.setItem(CLOUD_LIKES_KEY, JSON.stringify(map));
+    } catch (_) {}
+  }
+
+  function getClientId() {
+    return cloud ? cloud.getClientId() : "";
+  }
+
+  function getViewData() {
+    const myClientId = getClientId();
+    const likesMap = loadCloudLikesMap();
+
+    const profile = Object.assign(
+      {},
+      baseSite.profile || {},
+      (cloudMeta && cloudMeta.profileOverride) || {}
+    );
+    const now = Object.assign(
+      {},
+      baseSite.now || {},
+      (cloudMeta && cloudMeta.nowOverride) || {}
+    );
+
+    const seenPostIds = new Set();
+    const posts = [];
+    cloudPosts.forEach((p) => {
+      if (!seenPostIds.has(p.id)) {
+        seenPostIds.add(p.id);
+        posts.push(Object.assign({}, p, { isCloud: true, canDelete: Boolean(p.clientId && p.clientId === myClientId) }));
+      }
+    });
+    (baseSite.posts || []).forEach((p) => {
+      if (!seenPostIds.has(p.id)) {
+        seenPostIds.add(p.id);
+        posts.push(Object.assign({}, p, { canDelete: Boolean(p.isCustom) }));
+      }
+    });
+
+    const photos = [
+      ...cloudPhotos.map((ph) =>
+        Object.assign({}, ph, { isCloud: true, canDelete: Boolean(ph.clientId && ph.clientId === myClientId) })
+      ),
+      ...(baseSite.photos || []).map((ph) =>
+        Object.assign({}, ph, { canDelete: Boolean(ph.isCustom) })
+      )
+    ];
+
+    const guestbook = [
+      ...cloudGuestbook.map((g) =>
+        Object.assign({}, g, {
+          isCloud: true,
+          likedByMe: Boolean(likesMap[g.id]),
+          canDelete: Boolean(g.clientId && g.clientId === myClientId)
+        })
+      ),
+      ...remoteIssues,
+      ...(baseSite.guestbook || []).map((g) =>
+        Object.assign({}, g, { canDelete: Boolean(g.isCustom) })
+      )
+    ];
+
+    return {
+      profile,
+      now,
+      posts,
+      photos,
+      footprints: baseSite.footprints || [],
+      guestbook,
+      links: baseSite.links || [],
+      customHeroBg: baseSite.customHeroBg || ""
+    };
+  }
+
+  function updateCloudPill(nextStatus) {
+    const pill = document.getElementById("cloud-status-pill");
+    const text = document.getElementById("cloud-status-text");
+    if (!pill || !text) return;
+    pill.classList.remove("online", "connecting", "offline");
+    pill.classList.add(nextStatus);
+    if (nextStatus === "online") {
+      text.textContent = "云端实时已连接";
+    } else if (nextStatus === "connecting") {
+      text.textContent = "云端连接中…";
+    } else {
+      text.textContent = "离线本地模式";
+    }
   }
 
   function renderProfile() {
-    const p = site.profile || {};
+    const view = getViewData();
+    const p = view.profile || {};
     const brandText = document.getElementById("nav-brand-text");
     if (brandText) brandText.textContent = `${p.name || "山海"} / ${p.enName || "Shanhai"}`;
 
@@ -69,7 +175,7 @@
 
     const heroBg = document.getElementById("hero-bg-img");
     if (heroBg) {
-      heroBg.src = site.customHeroBg ? site.customHeroBg : "assets/hero.jpg";
+      heroBg.src = view.customHeroBg ? view.customHeroBg : "assets/hero.jpg";
     }
 
     const greeting = document.getElementById("hero-greeting");
@@ -89,9 +195,7 @@
       const parts = String(p.tagline).split("☆");
       parts.forEach((part, idx) => {
         if (part) heroTitle.appendChild(document.createTextNode(part));
-        if (idx < parts.length - 1) {
-          heroTitle.appendChild(el("span", "star-accent", "☆"));
-        }
+        if (idx < parts.length - 1) heroTitle.appendChild(el("span", "star-accent", "☆"));
       });
     }
 
@@ -99,13 +203,9 @@
     if (heroSub && p.subtitle) {
       heroSub.textContent = "";
       const highlights = { "微风": "hl-gold", "光影": "hl-orange", "夜色": "hl-cyan" };
-      const tokens = String(p.subtitle).split(/(微风|光影|夜色)/g);
-      tokens.forEach((tk) => {
-        if (highlights[tk]) {
-          heroSub.appendChild(el("span", highlights[tk], tk));
-        } else if (tk) {
-          heroSub.appendChild(document.createTextNode(tk));
-        }
+      String(p.subtitle).split(/(微风|光影|夜色)/g).forEach((tk) => {
+        if (highlights[tk]) heroSub.appendChild(el("span", highlights[tk], tk));
+        else if (tk) heroSub.appendChild(document.createTextNode(tk));
       });
     }
 
@@ -124,7 +224,7 @@
     const linksBox = document.getElementById("about-links");
     if (linksBox) {
       linksBox.textContent = "";
-      const linkItems = Array.isArray(site.links) ? [...site.links] : [];
+      const linkItems = Array.isArray(view.links) ? [...view.links] : [];
       if (p.github && !linkItems.some((l) => l.url === p.github)) {
         linkItems.unshift({ label: "GitHub", url: p.github, type: "github" });
       }
@@ -148,7 +248,8 @@
   }
 
   function renderNow() {
-    const now = site.now || {};
+    const view = getViewData();
+    const now = view.now || {};
     const loc = document.getElementById("now-location");
     if (loc) loc.textContent = now.location || "";
 
@@ -182,7 +283,7 @@
     if (!bar) return;
     bar.textContent = "";
 
-    const posts = Array.isArray(site.posts) ? site.posts : [];
+    const posts = getViewData().posts;
     const tags = ["全部"];
     posts.forEach((p) => {
       if (p.tag && !tags.includes(p.tag)) tags.push(p.tag);
@@ -202,7 +303,7 @@
   }
 
   function renderPosts(immediateVisible) {
-    const posts = Array.isArray(site.posts) ? site.posts : [];
+    const posts = getViewData().posts;
     const list = document.getElementById("diary-list");
     if (!list) return;
     list.textContent = "";
@@ -222,8 +323,7 @@
     });
 
     if (!filtered.length) {
-      const empty = el("div", "glass-panel empty-state", "没有找到匹配的日记，换个关键词或写下新的一篇吧 ☆");
-      list.appendChild(empty);
+      list.appendChild(el("div", "glass-panel empty-state", "没有找到匹配的日记，换个关键词或写下新的一篇吧 ☆"));
     } else {
       filtered.forEach((post) => {
         const card = el("article", "diary-card glass-panel reveal" + (immediateVisible ? " is-visible" : ""));
@@ -238,7 +338,8 @@
         top.appendChild(metaLeft);
 
         const badges = el("div", "diary-card-badges");
-        if (post.isCustom) badges.appendChild(el("span", "tag-pill tag-pill-gold", "本机新作"));
+        if (post.isCloud) badges.appendChild(el("span", "tag-pill tag-pill-cloud", "云端"));
+        else if (post.isCustom) badges.appendChild(el("span", "tag-pill tag-pill-gold", "本机"));
         if (post.tag) badges.appendChild(el("span", "tag-pill", post.tag));
         top.appendChild(badges);
 
@@ -291,7 +392,7 @@
     if (!grid) return;
     grid.textContent = "";
 
-    const posts = Array.isArray(site.posts) ? site.posts : [];
+    const posts = getViewData().posts;
     const postMap = new Map();
     posts.forEach((p) => {
       if (p.date) {
@@ -345,7 +446,7 @@
   }
 
   function renderAlbum(immediateVisible) {
-    const photos = Array.isArray(site.photos) ? site.photos : [];
+    const photos = getViewData().photos;
     const masonry = document.getElementById("album-masonry");
     if (!masonry) return;
     masonry.textContent = "";
@@ -364,17 +465,23 @@
       img.decoding = "async";
       imgWrap.appendChild(img);
 
-      if (photo.isCustom) {
+      if (photo.canDelete) {
         const delBtn = el("button", "album-del-btn", "✕");
         delBtn.type = "button";
         delBtn.title = "删除这张上传的照片";
         delBtn.setAttribute("aria-label", "删除照片");
         delBtn.addEventListener("click", (e) => {
           e.stopPropagation();
-          store.deletePhoto(photo.src, true, onStorageQuotaError);
-          site = store.getMergedSite();
-          renderAlbum(true);
-          showToast("已删除该照片");
+          if (photo.isCloud && cloud) {
+            cloud.deletePhoto(photo.id)
+              .then(() => showToast("已从云端相册删除"))
+              .catch(() => showToast("云端删除失败，请检查网络", true));
+          } else {
+            store.deletePhoto(photo.src, true, onStorageQuotaError);
+            baseSite = store.getMergedSite();
+            renderAlbum(true);
+            showToast("已删除该照片");
+          }
         });
         imgWrap.appendChild(delBtn);
       }
@@ -382,7 +489,7 @@
       const overlay = el("figcaption", "album-caption");
       overlay.appendChild(el("span", "album-caption-text", photo.caption || ""));
       if (photo.date) {
-        overlay.appendChild(el("span", "album-caption-date", photo.date));
+        overlay.appendChild(el("span", "album-caption-date", photo.date + (photo.isCloud ? " · 云端" : "")));
       }
 
       figure.appendChild(imgWrap);
@@ -401,7 +508,7 @@
   }
 
   function renderFootprints() {
-    const items = Array.isArray(site.footprints) ? site.footprints : [];
+    const items = getViewData().footprints;
     const list = document.getElementById("timeline-list");
     if (!list) return;
     list.textContent = "";
@@ -425,8 +532,7 @@
     if (!list) return;
     list.textContent = "";
 
-    const localEntries = Array.isArray(site.guestbook) ? site.guestbook : [];
-    const allEntries = [...remoteIssues, ...localEntries];
+    const allEntries = getViewData().guestbook;
 
     allEntries.forEach((item) => {
       const card = el("article", "guest-item glass-panel reveal" + (immediateVisible ? " is-visible" : ""));
@@ -435,10 +541,12 @@
       const authorRow = el("div", "guest-author-row");
       authorRow.appendChild(el("span", "guest-badge", item.badge || "🌙"));
       authorRow.appendChild(el("span", "guest-author", item.author || "匿名旅人"));
-      if (item.isGithub) {
+      if (item.isCloud) {
+        authorRow.appendChild(el("span", "tag-pill tag-pill-cloud", "云端实时"));
+      } else if (item.isGithub) {
         authorRow.appendChild(el("span", "tag-pill", "GitHub 公开"));
       } else if (item.isCustom) {
-        authorRow.appendChild(el("span", "tag-pill tag-pill-gold", "新留言"));
+        authorRow.appendChild(el("span", "tag-pill tag-pill-gold", "本机"));
       }
       head.appendChild(authorRow);
       head.appendChild(el("time", "guest-date", item.date || ""));
@@ -453,14 +561,27 @@
         ghLink.target = "_blank";
         ghLink.rel = "noopener noreferrer";
         foot.appendChild(ghLink);
+        card.appendChild(foot);
       } else {
         const likeBtn = el("button", "guest-action-btn" + (item.likedByMe ? " liked" : ""), `☆ ${item.likes || 0}`);
         likeBtn.type = "button";
         likeBtn.addEventListener("click", () => {
-          const res = store.toggleLikeGuestbook(item.id, item.likes || 0, onStorageQuotaError);
-          site = store.getMergedSite();
-          likeBtn.classList.toggle("liked", res.liked);
-          likeBtn.textContent = `☆ ${res.likes}`;
+          if (item.isCloud && cloud) {
+            const nextLiked = !item.likedByMe;
+            saveCloudLikeState(item.id, nextLiked);
+            likeBtn.classList.toggle("liked", nextLiked);
+            likeBtn.textContent = `☆ ${Math.max(0, (item.likes || 0) + (nextLiked ? 1 : -1))}`;
+            cloud.toggleLikeGuestbook(item.id, nextLiked ? 1 : -1).catch(() => {
+              saveCloudLikeState(item.id, !nextLiked);
+              renderGuestbook(true);
+              showToast("点赞同步失败，请稍后再试", true);
+            });
+          } else {
+            const res = store.toggleLikeGuestbook(item.id, item.likes || 0, onStorageQuotaError);
+            baseSite = store.getMergedSite();
+            likeBtn.classList.toggle("liked", res.liked);
+            likeBtn.textContent = `☆ ${res.likes}`;
+          }
         });
         foot.appendChild(likeBtn);
 
@@ -468,14 +589,20 @@
         replyToggleBtn.type = "button";
         foot.appendChild(replyToggleBtn);
 
-        if (item.isCustom) {
+        if (item.canDelete) {
           const delBtn = el("button", "guest-action-btn", "删除");
           delBtn.type = "button";
           delBtn.addEventListener("click", () => {
-            store.deleteGuestbook(item.id, true, onStorageQuotaError);
-            site = store.getMergedSite();
-            renderGuestbook(true);
-            showToast("已删除该留言");
+            if (item.isCloud && cloud) {
+              cloud.deleteGuestbook(item.id)
+                .then(() => showToast("已删除该云端留言"))
+                .catch(() => showToast("删除失败，请检查网络", true));
+            } else {
+              store.deleteGuestbook(item.id, true, onStorageQuotaError);
+              baseSite = store.getMergedSite();
+              renderGuestbook(true);
+              showToast("已删除该留言");
+            }
           });
           foot.appendChild(delBtn);
         }
@@ -514,21 +641,26 @@
           e.preventDefault();
           const txt = rpInput.value.trim();
           if (!txt) return;
-          const authorName = (site.profile && site.profile.name) || "旅人";
-          store.addReplyGuestbook(item.id, {
-            author: authorName,
-            date: todayISO(),
-            text: txt
-          }, onStorageQuotaError);
-          site = store.getMergedSite();
-          renderGuestbook(true);
-          showToast("回复已添加 ☆");
+          const authorName = (getViewData().profile && getViewData().profile.name) || "旅人";
+          const replyPayload = { author: authorName, date: todayISO(), text: txt };
+
+          if (item.isCloud && cloud) {
+            rpSubmit.disabled = true;
+            cloud.addReplyGuestbook(item.id, replyPayload)
+              .then(() => showToast("云端回复已发送 ☆"))
+              .catch(() => showToast("回复发送失败，请稍后重试", true))
+              .finally(() => { rpSubmit.disabled = false; });
+          } else {
+            store.addReplyGuestbook(item.id, replyPayload, onStorageQuotaError);
+            baseSite = store.getMergedSite();
+            renderGuestbook(true);
+            showToast("回复已添加 ☆");
+          }
         });
 
         card.appendChild(replyForm);
       }
 
-      if (item.isGithub) card.appendChild(foot);
       list.appendChild(card);
     });
   }
@@ -553,9 +685,7 @@
           }));
         if (remoteIssues.length) renderGuestbook(true);
       })
-      .catch(() => {
-        // 静默忽略网络或限流，不影响本地留言展示
-      });
+      .catch(() => {});
   }
 
   /* 弹窗公共控制 */
@@ -617,23 +747,35 @@
     });
 
     const delWrap = document.getElementById("modal-post-actions");
-    if (delWrap) delWrap.hidden = !post.isCustom;
+    const delBtn = document.getElementById("modal-post-delete");
+    if (delWrap) delWrap.hidden = !post.canDelete;
+    if (delBtn) delBtn.textContent = post.isCloud ? "删除这篇云端日记" : "删除这篇本地日记";
 
     postModal.hidden = false;
     updateScrollLock();
-    document.getElementById("post-modal-close").focus();
+    document.getElementById("post-modal-close")?.focus();
   }
 
   document.getElementById("post-modal-close")?.addEventListener("click", () => closeModal(postModal));
   document.getElementById("modal-post-delete")?.addEventListener("click", () => {
-    if (!currentOpenedPost || !currentOpenedPost.isCustom) return;
-    store.deletePost(currentOpenedPost.id, true, onStorageQuotaError);
-    site = store.getMergedSite();
-    closeModal(postModal);
-    renderDiaryTags();
-    renderPosts(true);
-    renderHeatmap();
-    showToast("已删除该本地日记");
+    if (!currentOpenedPost || !currentOpenedPost.canDelete) return;
+    const target = currentOpenedPost;
+    if (target.isCloud && cloud) {
+      cloud.deletePost(target.id)
+        .then(() => {
+          closeModal(postModal);
+          showToast("已删除该云端日记");
+        })
+        .catch(() => showToast("删除失败，请检查网络", true));
+    } else {
+      store.deletePost(target.id, true, onStorageQuotaError);
+      baseSite = store.getMergedSite();
+      closeModal(postModal);
+      renderDiaryTags();
+      renderPosts(true);
+      renderHeatmap();
+      showToast("已删除该本地日记");
+    }
   });
 
   /* 写日记弹窗 */
@@ -673,7 +815,7 @@
   const wpImageInput = document.getElementById("wp-image");
   const wpDropzone = document.getElementById("wp-dropzone");
   function applyWpFile(file) {
-    handleDraftFile(file, 900, 0.78, (res) => {
+    handleDraftFile(file, 820, 0.72, (res) => {
       draftPostImg = res.dataUrl;
       document.getElementById("wp-preview-img").src = res.dataUrl;
       document.getElementById("wp-preview-meta").textContent = `已压缩至 ${res.width}×${res.height} · 约 ${res.sizeKB} KB`;
@@ -683,7 +825,7 @@
   wpImageInput?.addEventListener("change", () => applyWpFile(wpImageInput.files[0]));
   setupDropzone(wpDropzone, applyWpFile);
 
-  document.getElementById("write-post-form")?.addEventListener("submit", (e) => {
+  document.getElementById("write-post-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const title = document.getElementById("wp-title").value.trim();
     const date = document.getElementById("wp-date").value || todayISO();
@@ -705,19 +847,40 @@
       location,
       excerpt,
       content: paragraphs,
-      image: draftPostImg || undefined
+      image: draftPostImg || ""
     };
-    if (!post.image) delete post.image;
 
+    const submitBtn = e.target.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
+
+    if (cloud && cloud.isOnline()) {
+      try {
+        await cloud.addPost(post);
+        closeModal(writeModal);
+        activeTag = "全部";
+        showToast("日记已同步到云端，所有设备可见 ☆");
+        if (submitBtn) submitBtn.disabled = false;
+        return;
+      } catch (err) {
+        if (err && err.message && err.message.includes("体积过大")) {
+          showToast(err.message, true);
+          if (submitBtn) submitBtn.disabled = false;
+          return;
+        }
+      }
+    }
+
+    if (!post.image) delete post.image;
     if (store.addPost(post, onStorageQuotaError)) {
-      site = store.getMergedSite();
+      baseSite = store.getMergedSite();
       closeModal(writeModal);
       activeTag = "全部";
       renderDiaryTags();
       renderPosts(true);
       renderHeatmap();
-      showToast("新日记已保存，星光打卡已点亮 ☆");
+      showToast("当前离线，日记已保存在本机 ☆");
     }
+    if (submitBtn) submitBtn.disabled = false;
   });
 
   /* 相册上传弹窗 */
@@ -740,7 +903,7 @@
   const upFileInput = document.getElementById("up-file");
   const upDropzone = document.getElementById("up-dropzone");
   function applyUpFile(file) {
-    handleDraftFile(file, 1200, 0.78, (res) => {
+    handleDraftFile(file, 960, 0.72, (res) => {
       draftUploadImg = res.dataUrl;
       document.getElementById("up-preview-img").src = res.dataUrl;
       document.getElementById("up-preview-meta").textContent = `已压缩至 ${res.width}×${res.height} · 约 ${res.sizeKB} KB`;
@@ -750,7 +913,7 @@
   upFileInput?.addEventListener("change", () => applyUpFile(upFileInput.files[0]));
   setupDropzone(upDropzone, applyUpFile);
 
-  document.getElementById("upload-photo-form")?.addEventListener("submit", (e) => {
+  document.getElementById("upload-photo-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!draftUploadImg) {
       showToast("请先挑选或拖入一张照片", true);
@@ -758,12 +921,32 @@
     }
     const caption = document.getElementById("up-caption").value.trim() || "星夜碎片";
     const date = document.getElementById("up-date").value.trim();
+    const submitBtn = e.target.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
+
+    if (cloud && cloud.isOnline()) {
+      try {
+        await cloud.addPhoto({ src: draftUploadImg, caption, date });
+        closeModal(uploadModal);
+        showToast("照片已同步到云端相册 ✦");
+        if (submitBtn) submitBtn.disabled = false;
+        return;
+      } catch (err) {
+        if (err && err.message && err.message.includes("体积过大")) {
+          showToast(err.message, true);
+          if (submitBtn) submitBtn.disabled = false;
+          return;
+        }
+      }
+    }
+
     if (store.addPhoto({ src: draftUploadImg, caption, date }, onStorageQuotaError)) {
-      site = store.getMergedSite();
+      baseSite = store.getMergedSite();
       closeModal(uploadModal);
       renderAlbum(true);
-      showToast("照片已放入相册 ✦");
+      showToast("当前离线，照片已保存在本机相册 ✦");
     }
+    if (submitBtn) submitBtn.disabled = false;
   });
 
   function setupDropzone(zone, onFile) {
@@ -796,11 +979,16 @@
     });
   });
 
-  document.getElementById("guestbook-form")?.addEventListener("submit", (e) => {
+  document.getElementById("guestbook-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const author = document.getElementById("gb-author").value.trim();
-    const text = document.getElementById("gb-text").value.trim();
+    const textEl = document.getElementById("gb-text");
+    const text = textEl.value.trim();
     if (!author || !text) return;
+
+    const submitBtn = e.target.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
+
     const entry = {
       id: "gb-" + Date.now(),
       author,
@@ -810,12 +998,24 @@
       likes: 0,
       replies: []
     };
-    if (store.addGuestbook(entry, onStorageQuotaError)) {
-      site = store.getMergedSite();
-      document.getElementById("gb-text").value = "";
-      renderGuestbook(true);
-      showToast("星夜留言发送成功 ☆");
+
+    if (cloud && cloud.isOnline()) {
+      try {
+        await cloud.addGuestbook(entry);
+        textEl.value = "";
+        showToast("已发布到星夜云端，所有设备实时可见 ☆");
+        if (submitBtn) submitBtn.disabled = false;
+        return;
+      } catch (_) {}
     }
+
+    if (store.addGuestbook(entry, onStorageQuotaError)) {
+      baseSite = store.getMergedSite();
+      textEl.value = "";
+      renderGuestbook(true);
+      showToast("当前未连上云端，已暂存到本机浏览器 ☆");
+    }
+    if (submitBtn) submitBtn.disabled = false;
   });
 
   document.getElementById("gb-github-btn")?.addEventListener("click", () => {
@@ -829,8 +1029,9 @@
 
   /* 站长工作台 */
   function fillAdminForm() {
-    const p = site.profile || {};
-    const n = site.now || {};
+    const view = getViewData();
+    const p = view.profile || {};
+    const n = view.now || {};
     document.getElementById("ad-name").value = p.name || "";
     document.getElementById("ad-en").value = p.enName || "";
     document.getElementById("ad-tagline").value = p.tagline || "";
@@ -850,7 +1051,7 @@
   });
   document.getElementById("admin-close")?.addEventListener("click", () => closeModal(adminModal));
 
-  document.getElementById("admin-profile-form")?.addEventListener("submit", (e) => {
+  document.getElementById("admin-profile-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const profilePatch = {
       name: document.getElementById("ad-name").value.trim() || "山海",
@@ -866,12 +1067,23 @@
       watching: document.getElementById("ad-watch").value.trim(),
       learning: document.getElementById("ad-learn").value.trim()
     };
-    if (store.saveProfileAndNow(profilePatch, nowPatch, onStorageQuotaError)) {
-      site = store.getMergedSite();
-      renderProfile();
-      renderNow();
-      showToast("个人资料与此刻状态已更新 ✦");
+
+    store.saveProfileAndNow(profilePatch, nowPatch, onStorageQuotaError);
+    baseSite = store.getMergedSite();
+
+    if (cloud && cloud.isOnline()) {
+      try {
+        await cloud.saveMeta(profilePatch, nowPatch);
+        renderProfile();
+        renderNow();
+        showToast("个人资料与此刻状态已同步到云端 ✦");
+        return;
+      } catch (_) {}
     }
+
+    renderProfile();
+    renderNow();
+    showToast("个人资料与此刻状态已保存在本机 ✦");
   });
 
   document.getElementById("ad-hero-file")?.addEventListener("change", (e) => {
@@ -879,7 +1091,7 @@
     if (!file) return;
     handleDraftFile(file, 1600, 0.8, (res) => {
       if (store.setCustomHero(res.dataUrl, onStorageQuotaError)) {
-        site = store.getMergedSite();
+        baseSite = store.getMergedSite();
         renderProfile();
         showToast("已临时更换首屏壁纸预览");
       }
@@ -889,14 +1101,14 @@
 
   document.getElementById("ad-hero-reset")?.addEventListener("click", () => {
     store.setCustomHero("", onStorageQuotaError);
-    site = store.getMergedSite();
+    baseSite = store.getMergedSite();
     renderProfile();
     showToast("已恢复默认星夜少女壁纸");
   });
 
   document.getElementById("ad-export-js")?.addEventListener("click", () => {
     store.exportDataJs();
-    showToast("已下载 data.js，覆盖仓库 js/data.js 即可永久上线");
+    showToast("已下载 data.js，覆盖仓库 js/data.js 即可更新静态兜底");
   });
 
   document.getElementById("ad-export-json")?.addEventListener("click", () => {
@@ -911,7 +1123,7 @@
     reader.onload = () => {
       try {
         store.importBackupJson(String(reader.result || ""), onStorageQuotaError);
-        site = store.getMergedSite();
+        baseSite = store.getMergedSite();
         refreshAll(true);
         fillAdminForm();
         showToast("已导入备份并恢复内容 ✦");
@@ -925,15 +1137,15 @@
 
   document.getElementById("ad-reset-all")?.addEventListener("click", () => {
     store.resetAll();
-    site = store.getMergedSite();
+    baseSite = store.getMergedSite();
     refreshAll(true);
     fillAdminForm();
-    showToast("已清空浏览器本地修改，恢复仓库默认状态");
+    showToast("已清空本机缓存修改，云端内容保持不变");
   });
 
   /* 相册灯箱 */
   function updateLightboxView() {
-    const photos = Array.isArray(site.photos) ? site.photos : [];
+    const photos = getViewData().photos;
     if (!photos.length) return;
     activePhotoIndex = (activePhotoIndex + photos.length) % photos.length;
     const current = photos[activePhotoIndex];
@@ -984,7 +1196,7 @@
     }
   });
 
-  /* 搜索防抖绑定 */
+  /* 搜索框 */
   document.getElementById("diary-search")?.addEventListener("input", (e) => {
     searchQuery = e.target.value || "";
     renderPosts(true);
@@ -1088,4 +1300,32 @@
   setupObservers();
   setupParallax();
   fetchGithubGuestbook();
+
+  // 启动 Firebase 云端实时同步
+  if (cloud) {
+    cloud.startRealtime({
+      onStatusChange: (s) => updateCloudPill(s),
+      onGuestbook: (items) => {
+        cloudGuestbook = items;
+        renderGuestbook(true);
+      },
+      onPosts: (items) => {
+        cloudPosts = items;
+        renderDiaryTags();
+        renderPosts(true);
+        renderHeatmap();
+      },
+      onPhotos: (items) => {
+        cloudPhotos = items;
+        renderAlbum(true);
+      },
+      onMeta: (data) => {
+        cloudMeta = data;
+        renderProfile();
+        renderNow();
+      }
+    });
+  } else {
+    updateCloudPill("offline");
+  }
 })();

@@ -14,6 +14,9 @@
   <link rel="stylesheet" href="css/style.css" />
   <script src="js/data.js" defer></script>
   <script src="js/storage.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" defer></script>
+  <script src="js/cloud.js" defer></script>
   <script src="js/starfield.js" defer></script>
   <script src="js/audio.js" defer></script>
   <script src="js/main.js" defer></script>
@@ -198,9 +201,15 @@
 
     <!-- 星夜留言板 -->
     <section id="guestbook" class="section container">
-      <div class="section-head reveal">
-        <h2 class="section-title">留言 <span>Guestbook</span></h2>
-        <p class="section-desc">留下一句话再走吧，无论是今晚的月色还是路过的心情。</p>
+      <div class="section-head section-head-row reveal">
+        <div>
+          <h2 class="section-title">留言 <span>Guestbook</span></h2>
+          <p class="section-desc">留下一句话再走吧，无论是今晚的月色还是路过的心情。</p>
+        </div>
+        <span class="cloud-pill connecting" id="cloud-status-pill" title="Firebase 云端实时同步状态">
+          <span class="cloud-dot" aria-hidden="true"></span>
+          <span id="cloud-status-text">云端连接中…</span>
+        </span>
       </div>
 
       <div class="guestbook-layout">
@@ -234,8 +243,8 @@
             <button class="btn-ghost" id="gb-github-btn" type="button">通过 GitHub 永久公开留言 ↗</button>
           </div>
 
-          <p class="guestbook-hint">
-            直接发送会即时保存在当前浏览器；点击「GitHub 永久公开留言」会打开带有 <code>guestbook</code> 标签的 Issue 页面，提交后所有访客都能看见。
+          <p class="guestbook-hint" id="gb-hint">
+            已接入 Firebase 云端实时数据库，手机与电脑留言秒级同步；未连上云端时自动保存在本机。点击「GitHub 永久公开留言」也可提交成带 <code>guestbook</code> 标签的 Issue。
           </p>
         </form>
 
@@ -491,7 +500,7 @@
       <div class="admin-section">
         <h3 class="admin-subtitle">同步到 GitHub 与数据备份</h3>
         <p class="guestbook-hint" style="margin-bottom:12px;">
-          你在网页里新增的日记、照片和资料默认保存在当前浏览器中；点击下方「导出 data.js」下载文件并覆盖仓库里的 <code>js/data.js</code>，推送后所有访客都能看见。
+          连接云端时，资料、新日记与相册上传已默认同步到 Firebase，所有设备实时可见；你仍可点击「导出 data.js」下载静态备份并覆盖仓库 <code>js/data.js</code>，或导出/导入本地 JSON 备份。
         </p>
         <div class="admin-btn-row">
           <button class="btn-primary btn-sm" id="ad-export-js" type="button">导出 data.js（同步上线用）</button>
