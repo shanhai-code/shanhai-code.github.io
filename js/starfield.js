@@ -1,4 +1,4 @@
-/* 星空背景、闪烁繁星、随机流星与点击生成流星彩蛋 */
+/* 星空背景、闪烁繁星、随机流星、向左漂移流光粒子与点击生成流星彩蛋 */
 (function () {
   const canvas = document.getElementById("stars");
   if (!canvas) return;
@@ -13,15 +13,16 @@
   let dpr = 1;
   let stars = [];
   let meteors = [];
+  let drifts = [];
   let rafId = null;
   let lastTime = 0;
-  let nextMeteorTimer = 2.2;
+  let nextMeteorTimer = 2.0;
   let isHidden = document.hidden;
 
   const STAR_COLORS = [
-    { color: "#E8ECFF", weight: 0.74 },
-    { color: "#7DF9FF", weight: 0.16 },
-    { color: "#FFD98A", weight: 0.10 }
+    { color: "#E8ECFF", weight: 0.72 },
+    { color: "#7DF9FF", weight: 0.17 },
+    { color: "#FFD98A", weight: 0.11 }
   ];
 
   function pickStarColor() {
@@ -41,7 +42,7 @@
     for (let i = 0; i < count; i++) {
       stars.push({
         x: Math.random() * width,
-        y: Math.random() * height * 0.88,
+        y: Math.random() * height * 0.9,
         r: 0.3 + Math.random() * 1.3,
         phase: Math.random() * Math.PI * 2,
         speed: 0.6 + Math.random() * 1.8,
@@ -51,10 +52,33 @@
     }
   }
 
+  function createDrifts() {
+    const count = Math.min(28, Math.max(14, Math.floor(width / 55)));
+    drifts = [];
+    for (let i = 0; i < count; i++) {
+      drifts.push(makeDriftParticle(true));
+    }
+  }
+
+  function makeDriftParticle(randomX) {
+    const isGold = Math.random() < 0.52;
+    return {
+      x: randomX ? Math.random() * width : width * (0.62 + Math.random() * 0.36),
+      y: height * (0.16 + Math.random() * 0.72),
+      vx: -(18 + Math.random() * 34),
+      vy: -(1.5 + Math.random() * 6),
+      len: 16 + Math.random() * 36,
+      r: 0.8 + Math.random() * 1.4,
+      alpha: 0.18 + Math.random() * 0.38,
+      phase: Math.random() * Math.PI * 2,
+      color: isGold ? "255, 217, 138" : "125, 249, 255"
+    };
+  }
+
   function spawnMeteor(startX, startY) {
     const x = typeof startX === "number" ? startX : width * (0.35 + Math.random() * 0.62);
     const y = typeof startY === "number" ? startY : height * (0.04 + Math.random() * 0.32);
-    const angle = (Math.PI * 3) / 4 + (Math.random() - 0.5) * 0.18; // 右上向左下
+    const angle = (Math.PI * 3) / 4 + (Math.random() - 0.5) * 0.18;
     const speed = 520 + Math.random() * 340;
     meteors.push({
       x,
@@ -79,15 +103,16 @@
     canvas.style.height = height + "px";
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     createStars();
+    createDrifts();
     if (isReduced) {
-      drawFrame(0);
+      drawFrame(0, 0);
     }
   }
 
   function drawFrame(nowSec, dt) {
     ctx.clearRect(0, 0, width, height);
 
-    // 绘制闪烁繁星
+    // 1. 闪烁繁星
     for (let i = 0; i < stars.length; i++) {
       const s = stars[i];
       const twinkle = isReduced ? 1 : 0.48 + 0.52 * Math.sin(nowSec * s.speed + s.phase);
@@ -98,7 +123,6 @@
       ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
       ctx.fill();
 
-      // 较大的亮星叠加微弱十字星芒
       if (s.r > 1.35 && alpha > 0.72) {
         ctx.globalAlpha = alpha * 0.38;
         ctx.fillRect(s.x - s.r * 2.2, s.y - 0.35, s.r * 4.4, 0.7);
@@ -111,7 +135,39 @@
       return;
     }
 
-    // 流星更新与绘制
+    // 2. 向左缓缓漂移的淡金/冷蓝流光粒子（与首屏人物流光拖尾融为一体）
+    for (let i = 0; i < drifts.length; i++) {
+      const p = drifts[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      if (p.x < -60 || p.y < -20) {
+        drifts[i] = makeDriftParticle(false);
+        continue;
+      }
+      const pulse = 0.6 + 0.4 * Math.sin(nowSec * 1.4 + p.phase);
+      const alpha = p.alpha * pulse;
+      const tailX = p.x + p.len;
+      const tailY = p.y - p.vy * 0.25;
+      const grad = ctx.createLinearGradient(p.x, p.y, tailX, tailY);
+      grad.addColorStop(0, "rgba(" + p.color + ", " + alpha.toFixed(3) + ")");
+      grad.addColorStop(1, "rgba(" + p.color + ", 0)");
+
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = p.r;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(tailX, tailY);
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(" + p.color + ", " + Math.min(1, alpha * 1.35).toFixed(3) + ")";
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r * 0.9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 3. 流星更新与绘制
     nextMeteorTimer -= dt;
     if (nextMeteorTimer <= 0) {
       spawnMeteor();
@@ -187,7 +243,7 @@
       const rect = canvas.getBoundingClientRect();
       const x = event.clientX - rect.left;
       const y = event.clientY - rect.top;
-      if (y < rect.height * 0.78) {
+      if (y < rect.height * 0.8) {
         spawnMeteor(x, y);
       }
     });

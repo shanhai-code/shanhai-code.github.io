@@ -1,58 +1,49 @@
 # 山海 · 星夜手记 (Shanhai's Starry Life Log)
 
-一个二次元星空与黄昏氛围的纯静态个人生活记录站，采用深靛蓝夜空、玻璃拟态卡片、Canvas 实时星空与流星特效，不依赖任何构建工具或外部字体 CDN，支持直接托管在 GitHub Pages。
+一个暗黑流光星夜氛围的纯静态个人生活记录站，采用深空黑曜石配色、玻璃拟态卡片、Canvas 实时繁星/流光粒子与流星特效，不依赖构建工具或外部字体 CDN，直接托管于 GitHub Pages。
 
 在线访问：<https://shanhai-code.github.io/>
+
+## 站点功能
+
+- **暗夜流光首屏**：Canvas 闪烁繁星、向左漂移的淡金/冷蓝微光粒子、随机流星与点击天空释放流星彩蛋。
+- **日记手账 & 星光打卡**：支持关键词搜索、标签筛选、弹窗全文/配图阅读、**在线写日记（支持插入本地图片）**，并在右侧「星光打卡」12 周热力图中自动点亮记录日。
+- **时光相册 & 本地上传**：支持瀑布流浏览、大图灯箱（键盘左右切换/Esc关闭），以及**点击或拖拽上传本地图片**（前端自动压缩保存）。
+- **星夜留言板**：支持在本机即时发表留言、点赞星标与回复，同时支持通过 **GitHub Issues（带 `guestbook` 标签）** 公开留言并自动在网页拉取展示。
+- **星夜随身听**：右下角悬浮氛围音乐胶囊，内置 Web Audio 实时合成「深夜细雨 + 柔光和弦」声景，也支持导入本地音频文件循环播放。
+- **站长工作台（右上角 `⚙`）**：可直接在线修改昵称、标语、简介与「此刻 Now」状态、临时预览首屏壁纸，并**一键导出完整 `data.js`** 或 JSON 备份。
 
 ## 目录结构
 
 ```text
-├── index.html          # 页面结构与弹窗/灯箱骨架
+├── index.html          # 页面结构、表单弹窗与灯箱骨架
 ├── favicon.svg         # 网站图标
 ├── .nojekyll           # 跳过 GitHub Pages Jekyll 处理
 ├── css/
-│   └── style.css       # 星空视觉风格、玻璃拟态与响应式样式
+│   └── style.css       # 暗夜星河样式、玻璃拟态与响应式布局
 ├── js/
-│   ├── data.js         # ★ 所有可编辑内容（资料、此刻状态、日记、相册、足迹）
-│   ├── starfield.js    # Canvas 星空闪烁、随机流星与点击彩蛋
-│   └── main.js         # 内容渲染、Scrollspy、弹窗、灯箱与打卡热力图
+│   ├── data.js         # ★ 全站默认数据（资料、此刻状态、日记、相册、足迹、留言）
+│   ├── storage.js      # 本地存储管理、图片前端压缩与 data.js / JSON 导出
+│   ├── starfield.js    # Canvas 星空、流光粒子与流星特效
+│   ├── audio.js        # Web Audio 雨夜氛围声景与本地歌单播放器
+│   └── main.js         # 页面渲染、交互逻辑与 GitHub Issues 留言联动
 └── assets/
-    ├── hero.jpg        # 首屏星夜天台背景图
+    ├── hero.jpg        # 首屏暗夜星光人物背景图
     └── photos/         # 相册图片（01.jpg ~ 06.jpg）
 ```
 
-## 如何更新内容
+## 如何把网页里写的内容同步上线
 
-所有文字、日记、照片和足迹都集中在 [`js/data.js`](js/data.js) 中：
+你在网页中点击「写日记 / 上传照片 / 修改资料」后，内容会保存在当前浏览器的 `localStorage` 中。如果想让所有人访问 `https://shanhai-code.github.io/` 时都能看到更新：
 
-1. **修改个人资料与「此刻 Now」**：编辑 `window.SITE.profile`（昵称、标语、简介、头像、GitHub、邮箱）和 `window.SITE.now`。
-2. **新增日记**：在 `window.SITE.posts` 数组最前面添加一条对象：
-   ```js
-   {
-     id: "2026-12-15-night",
-     date: "2026-12-15",
-     title: "你的日记标题",
-     tag: "漫步",
-     mood: "🌙",
-     weather: "晴 11°C",
-     location: "城市或角落",
-     excerpt: "首页卡片上显示的一两句摘要……",
-     content: [
-       "第一段正文。",
-       "第二段正文。"
-     ]
-   }
-   ```
-   日记添加后，右上角「星光打卡」热力图会自动点亮对应日期。
-3. **新增照片**：把图片放入 `assets/photos/`，然后在 `window.SITE.photos` 中追加 `{ src: "assets/photos/07.jpg", caption: "照片说明", date: "2026.12" }`。
-4. **新增足迹**：在 `window.SITE.footprints` 中添加 `{ date: "2026.12", place: "地点", note: "一句话记录" }`。
+1. 点击页面右上角导航栏里的 **「⚙ 站长工作台」**。
+2. 点击 **「导出 data.js（同步上线用）」** 下载最新生成的 `data.js`。
+3. 用下载的文件覆盖仓库里的 [`js/data.js`](js/data.js)，提交并 `git push origin main` 即可生效。
 
 ## 本地预览
-
-不需要安装任何依赖，在项目根目录运行任意静态服务器即可预览：
 
 ```bash
 python -m http.server 8080
 ```
 
-然后浏览器打开 <http://localhost:8080>，或直接双击 `index.html` 在本地打开。
+浏览器打开 <http://localhost:8080> 即可预览。

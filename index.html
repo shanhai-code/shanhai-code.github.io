@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="山海 · 星夜手记 —— 记录微风、光影与夜色里的日常碎片。" />
-  <meta name="theme-color" content="#0b1026" />
+  <meta name="theme-color" content="#070914" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="山海 · 星夜手记" />
   <meta property="og:description" content="把每一天，都写成星星 ☆ —— 记录微风、光影与夜色里的日常碎片。" />
@@ -13,11 +13,14 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="stylesheet" href="css/style.css" />
   <script src="js/data.js" defer></script>
+  <script src="js/storage.js" defer></script>
   <script src="js/starfield.js" defer></script>
+  <script src="js/audio.js" defer></script>
   <script src="js/main.js" defer></script>
 </head>
 <body>
   <div class="sky-backdrop" aria-hidden="true"></div>
+  <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
 
   <header class="nav" id="top-nav">
     <div class="nav-pill">
@@ -48,12 +51,21 @@
         <a href="#footprints" class="nav-link" data-section="footprints">
           <span>足迹</span><span class="nav-dot" aria-hidden="true"></span>
         </a>
+        <a href="#guestbook" class="nav-link" data-section="guestbook">
+          <span>留言</span><span class="nav-dot" aria-hidden="true"></span>
+        </a>
         <a href="#about" class="nav-link" data-section="about">
           <span>关于</span><span class="nav-dot" aria-hidden="true"></span>
         </a>
       </nav>
 
       <div class="nav-right">
+        <button class="nav-icon-btn" id="open-admin-btn" type="button" title="站长工作台与设置" aria-label="打开站长工作台">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+        </button>
         <a href="#about" class="nav-avatar-link" title="关于山海">
           <img id="nav-avatar" class="nav-avatar" src="https://avatars.githubusercontent.com/u/362236636?v=4" alt="山海头像" />
         </a>
@@ -68,6 +80,7 @@
       <a href="#diary" class="mobile-link" data-section="diary">日记</a>
       <a href="#album" class="mobile-link" data-section="album">相册</a>
       <a href="#footprints" class="mobile-link" data-section="footprints">足迹</a>
+      <a href="#guestbook" class="mobile-link" data-section="guestbook">留言</a>
       <a href="#about" class="mobile-link" data-section="about">关于</a>
     </div>
   </header>
@@ -76,87 +89,12 @@
     <!-- Hero 首屏 -->
     <section id="home" class="hero">
       <div class="hero-bg-wrap" id="hero-bg-wrap" aria-hidden="true">
-        <img class="hero-bg" src="assets/hero.jpg" alt="" onerror="this.remove()" />
+        <img class="hero-bg" id="hero-bg-img" src="assets/hero.jpg" alt="" onerror="this.remove()" />
         <svg class="hero-scene" viewBox="0 0 1440 460" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-          <!-- 远山 -->
           <path d="M0 245 Q180 185 360 220 T740 198 T1120 222 T1440 190 L1440 460 L0 460 Z" fill="#2a2550" opacity="0.92" />
-          <!-- 中山 -->
           <path d="M0 285 Q220 230 430 268 T880 244 T1240 272 T1440 250 L1440 460 L0 460 Z" fill="#1c1a3d" />
-          <!-- 近山 -->
           <path d="M0 326 Q260 284 520 318 T1020 296 T1440 318 L1440 460 L0 460 Z" fill="#120f2a" />
-
-          <!-- 城市楼宇剪影 -->
-          <g fill="#0e0d24">
-            <rect x="20" y="316" width="46" height="144" />
-            <rect x="74" y="294" width="54" height="166" />
-            <rect x="136" y="330" width="42" height="130" />
-            <rect x="188" y="280" width="60" height="180" />
-            <rect x="258" y="312" width="48" height="148" />
-            <rect x="316" y="335" width="66" height="125" />
-            <rect x="394" y="298" width="52" height="162" />
-            <rect x="456" y="324" width="44" height="136" />
-            <rect x="512" y="304" width="62" height="156" />
-            <rect x="586" y="336" width="56" height="124" />
-            <rect x="656" y="288" width="50" height="172" />
-            <rect x="718" y="318" width="64" height="142" />
-            <rect x="794" y="302" width="48" height="158" />
-            <rect x="854" y="328" width="58" height="132" />
-            <rect x="926" y="286" width="56" height="174" />
-            <rect x="994" y="314" width="52" height="146" />
-            <rect x="1058" y="332" width="64" height="128" />
-            <rect x="1136" y="296" width="54" height="164" />
-            <rect x="1202" y="322" width="48" height="138" />
-            <rect x="1262" y="274" width="68" height="186" />
-            <rect x="1342" y="308" width="58" height="152" />
-            <rect x="1408" y="328" width="36" height="132" />
-          </g>
-
-          <!-- 暖黄窗灯 -->
-          <g fill="#FFD98A">
-            <rect x="88" y="310" width="5" height="6" opacity="0.75" />
-            <rect x="102" y="324" width="5" height="6" opacity="0.6" />
-            <rect x="204" y="298" width="6" height="7" opacity="0.85" />
-            <rect x="220" y="316" width="6" height="7" opacity="0.55" />
-            <rect x="272" y="328" width="5" height="6" opacity="0.7" />
-            <rect x="410" y="314" width="5" height="6" opacity="0.82" />
-            <rect x="424" y="334" width="5" height="6" opacity="0.52" />
-            <rect x="530" y="320" width="6" height="7" opacity="0.78" />
-            <rect x="670" y="306" width="5" height="6" opacity="0.86" />
-            <rect x="684" y="326" width="5" height="6" opacity="0.58" />
-            <rect x="742" y="334" width="5" height="6" opacity="0.72" />
-            <rect x="810" y="318" width="5" height="6" opacity="0.65" />
-            <rect x="942" y="304" width="6" height="7" opacity="0.88" />
-            <rect x="958" y="324" width="6" height="7" opacity="0.54" />
-            <rect x="1154" y="314" width="5" height="6" opacity="0.8" />
-            <rect x="1280" y="294" width="6" height="7" opacity="0.88" />
-            <rect x="1298" y="314" width="6" height="7" opacity="0.62" />
-            <rect x="1362" y="324" width="5" height="6" opacity="0.74" />
-            <circle cx="155" cy="348" r="2.2" opacity="0.65" />
-            <circle cx="348" cy="352" r="2" opacity="0.72" />
-            <circle cx="614" cy="350" r="2.2" opacity="0.6" />
-            <circle cx="882" cy="346" r="2" opacity="0.78" />
-            <circle cx="1088" cy="349" r="2.3" opacity="0.68" />
-            <circle cx="1226" cy="342" r="2" opacity="0.82" />
-          </g>
-
-          <!-- 前景天台矮墙与栏杆剪影 -->
-          <rect x="0" y="408" width="1440" height="52" fill="#090c1e" />
-          <g stroke="#0e1330" stroke-width="3" opacity="0.92">
-            <line x1="0" y1="364" x2="1440" y2="364" />
-            <line x1="0" y1="386" x2="1440" y2="386" stroke-width="2" />
-            <line x1="80" y1="364" x2="80" y2="408" />
-            <line x1="200" y1="364" x2="200" y2="408" />
-            <line x1="320" y1="364" x2="320" y2="408" />
-            <line x1="440" y1="364" x2="440" y2="408" />
-            <line x1="560" y1="364" x2="560" y2="408" />
-            <line x1="680" y1="364" x2="680" y2="408" />
-            <line x1="800" y1="364" x2="800" y2="408" />
-            <line x1="920" y1="364" x2="920" y2="408" />
-            <line x1="1040" y1="364" x2="1040" y2="408" />
-            <line x1="1160" y1="364" x2="1160" y2="408" />
-            <line x1="1280" y1="364" x2="1280" y2="408" />
-            <line x1="1400" y1="364" x2="1400" y2="408" />
-          </g>
+          <rect x="0" y="408" width="1440" height="52" fill="#070914" />
         </svg>
       </div>
       <div class="hero-vignette" aria-hidden="true"></div>
@@ -172,6 +110,10 @@
             <span>进入日记</span>
             <span class="cta-arrow" aria-hidden="true">→</span>
           </a>
+          <a href="#guestbook" class="hero-cta hero-cta-ghost">
+            <span>星夜留言</span>
+            <span aria-hidden="true">☆</span>
+          </a>
         </div>
       </div>
 
@@ -180,11 +122,25 @@
       </a>
     </section>
 
-    <!-- 日记与此刻 Now -->
+    <!-- 日记 + 此刻 Now -->
     <section id="diary" class="section container">
-      <div class="section-head reveal">
-        <h2 class="section-title">日记 <span>Diary</span></h2>
-        <p class="section-desc">把零散的夜风、街灯和心情，折进文字里收好。</p>
+      <div class="section-head section-head-row reveal">
+        <div>
+          <h2 class="section-title">日记 <span>Diary</span></h2>
+          <p class="section-desc">把零散的夜风、街灯和心情，折进文字里收好。</p>
+        </div>
+        <button class="btn-primary" id="open-write-post-btn" type="button">＋ 写一篇日记</button>
+      </div>
+
+      <div class="diary-toolbar reveal">
+        <div class="search-box">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="M20 20l-3.5-3.5" />
+          </svg>
+          <input id="diary-search" class="search-input" type="search" placeholder="搜索日记标题、地点或内容…" aria-label="搜索日记" />
+        </div>
+        <div class="filter-bar" id="diary-tags" role="group" aria-label="按标签筛选日记"></div>
       </div>
 
       <div class="diary-grid">
@@ -221,9 +177,12 @@
 
     <!-- 相册 -->
     <section id="album" class="section container">
-      <div class="section-head reveal">
-        <h2 class="section-title">相册 <span>Album</span></h2>
-        <p class="section-desc">路过便利店、电车与黄昏海面时留下的胶片片段。</p>
+      <div class="section-head section-head-row reveal">
+        <div>
+          <h2 class="section-title">相册 <span>Album</span></h2>
+          <p class="section-desc">路过便利店、电车与黄昏海面时留下的胶片片段。</p>
+        </div>
+        <button class="btn-primary" id="open-upload-photo-btn" type="button">＋ 上传照片</button>
       </div>
       <div class="album-masonry" id="album-masonry"></div>
     </section>
@@ -235,6 +194,53 @@
         <p class="section-desc">沿着时间线散步，每一站都留下一颗亮着的小星点。</p>
       </div>
       <ol class="timeline" id="timeline-list"></ol>
+    </section>
+
+    <!-- 星夜留言板 -->
+    <section id="guestbook" class="section container">
+      <div class="section-head reveal">
+        <h2 class="section-title">留言 <span>Guestbook</span></h2>
+        <p class="section-desc">留下一句话再走吧，无论是今晚的月色还是路过的心情。</p>
+      </div>
+
+      <div class="guestbook-layout">
+        <form class="glass-panel guestbook-form reveal" id="guestbook-form">
+          <h3 class="guestbook-form-title">写下此刻的留言 ✦</h3>
+
+          <div class="form-field">
+            <label class="form-label" for="gb-author">你的昵称</label>
+            <input class="form-input" id="gb-author" type="text" maxlength="24" placeholder="例如：路过的观星者" required />
+          </div>
+
+          <div class="form-field">
+            <span class="form-label">挑一颗星夜徽章</span>
+            <div class="emoji-picker" id="gb-badge-picker">
+              <button type="button" class="emoji-btn active" data-emoji="🌙">🌙</button>
+              <button type="button" class="emoji-btn" data-emoji="⭐">⭐</button>
+              <button type="button" class="emoji-btn" data-emoji="🌠">🌠</button>
+              <button type="button" class="emoji-btn" data-emoji="🌸">🌸</button>
+              <button type="button" class="emoji-btn" data-emoji="🐾">🐾</button>
+              <button type="button" class="emoji-btn" data-emoji="☕">☕</button>
+            </div>
+          </div>
+
+          <div class="form-field">
+            <label class="form-label" for="gb-text">想说的话</label>
+            <textarea class="form-textarea" id="gb-text" maxlength="400" placeholder="写点什么吧，或者点右上角让它永久公开在 GitHub 上～" required></textarea>
+          </div>
+
+          <div class="guestbook-actions">
+            <button class="btn-primary" type="submit">发送星夜留言 ☆</button>
+            <button class="btn-ghost" id="gb-github-btn" type="button">通过 GitHub 永久公开留言 ↗</button>
+          </div>
+
+          <p class="guestbook-hint">
+            直接发送会即时保存在当前浏览器；点击「GitHub 永久公开留言」会打开带有 <code>guestbook</code> 标签的 Issue 页面，提交后所有访客都能看见。
+          </p>
+        </form>
+
+        <div class="guestbook-list" id="guestbook-list" aria-label="留言列表"></div>
+      </div>
     </section>
 
     <!-- 关于 -->
@@ -274,6 +280,35 @@
     </div>
   </footer>
 
+  <!-- 右下角星夜氛围音乐胶囊 -->
+  <div class="music-widget" id="music-widget">
+    <div class="music-panel" id="music-panel" hidden>
+      <div class="music-panel-head">
+        <h4 class="music-panel-title">星夜随身听 ♫</h4>
+        <button class="guest-action-btn" id="music-close" type="button" aria-label="收起播放器">收起</button>
+      </div>
+      <p class="music-track-name" id="music-track-name">深夜细雨 · 柔光和弦</p>
+      <div class="music-controls">
+        <button class="music-ctrl-btn" id="music-prev" type="button" title="上一首" aria-label="上一首">⏮</button>
+        <button class="music-ctrl-btn primary" id="music-play" type="button" title="播放/暂停" aria-label="播放">▶</button>
+        <button class="music-ctrl-btn" id="music-next" type="button" title="下一首" aria-label="下一首">⏭</button>
+        <input class="music-vol" id="music-vol" type="range" min="0" max="100" value="45" aria-label="音量调节" />
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <label class="music-import-label">
+          <span>＋ 导入本地音乐 (MP3/WAV/OGG)</span>
+          <input id="music-import" type="file" accept="audio/*" multiple />
+        </label>
+        <button class="btn-ghost btn-sm" id="music-mode-ambient" type="button" hidden>切回内置雨夜氛围音</button>
+      </div>
+    </div>
+
+    <button class="music-fab" id="music-fab" type="button" aria-expanded="false" aria-controls="music-panel">
+      <span class="music-bars" aria-hidden="true"><span></span><span></span><span></span></span>
+      <span id="music-fab-label">星夜氛围音</span>
+    </button>
+  </div>
+
   <!-- 日记阅读弹窗 -->
   <div class="modal-backdrop" id="post-modal" hidden role="dialog" aria-modal="true" aria-labelledby="modal-post-title">
     <div class="modal-card glass-panel">
@@ -284,7 +319,190 @@
         <span class="modal-extra" id="modal-post-extra"></span>
       </div>
       <h2 class="modal-title" id="modal-post-title"></h2>
+      <img class="modal-post-img" id="modal-post-img" src="" alt="" hidden />
       <div class="modal-body" id="modal-post-body"></div>
+      <div class="modal-foot-actions" id="modal-post-actions" hidden>
+        <button class="btn-danger btn-sm" id="modal-post-delete" type="button">删除这篇本地日记</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 写日记弹窗 -->
+  <div class="modal-backdrop" id="write-post-modal" hidden role="dialog" aria-modal="true" aria-labelledby="write-post-heading">
+    <form class="modal-card glass-panel" id="write-post-form">
+      <button class="modal-close" id="write-post-close" type="button" aria-label="关闭写日记弹窗">✕</button>
+      <h2 class="modal-title" id="write-post-heading">写一篇新日记 ✦</h2>
+      <div class="form-grid">
+        <div class="form-field form-field-full">
+          <label class="form-label" for="wp-title">标题</label>
+          <input class="form-input" id="wp-title" type="text" maxlength="60" placeholder="例如：今晚风很轻" required />
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="wp-date">日期</label>
+          <input class="form-input" id="wp-date" type="date" required />
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="wp-tag">标签</label>
+          <input class="form-input" id="wp-tag" type="text" maxlength="12" placeholder="静谧 / 漫步 / 小确幸" value="星夜" />
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="wp-location">地点</label>
+          <input class="form-input" id="wp-location" type="text" maxlength="24" placeholder="城市或角落" />
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="wp-weather">天气</label>
+          <input class="form-input" id="wp-weather" type="text" maxlength="16" placeholder="晴 12°C" />
+        </div>
+        <div class="form-field form-field-full">
+          <span class="form-label">此刻心情</span>
+          <div class="emoji-picker" id="wp-mood-picker">
+            <button type="button" class="emoji-btn active" data-emoji="🌠">🌠</button>
+            <button type="button" class="emoji-btn" data-emoji="🌙">🌙</button>
+            <button type="button" class="emoji-btn" data-emoji="☕">☕</button>
+            <button type="button" class="emoji-btn" data-emoji="🌊">🌊</button>
+            <button type="button" class="emoji-btn" data-emoji="🍂">🍂</button>
+            <button type="button" class="emoji-btn" data-emoji="✨">✨</button>
+            <button type="button" class="emoji-btn" data-emoji="🎧">🎧</button>
+          </div>
+        </div>
+        <div class="form-field form-field-full">
+          <label class="form-label" for="wp-content">正文（空行或换行分段）</label>
+          <textarea class="form-textarea" id="wp-content" rows="5" placeholder="记下今天的微风、光影与小事…" required></textarea>
+        </div>
+        <div class="form-field form-field-full">
+          <span class="form-label">可选配图（自动压缩保存在本地）</span>
+          <label class="upload-dropzone" id="wp-dropzone">
+            <input id="wp-image" type="file" accept="image/*" />
+            <p class="upload-hint">点击选择图片，或把图片拖到这里</p>
+            <div class="upload-preview" id="wp-preview" hidden>
+              <img id="wp-preview-img" src="" alt="日记配图预览" />
+              <span class="upload-meta" id="wp-preview-meta"></span>
+            </div>
+          </label>
+        </div>
+      </div>
+      <div class="modal-foot-actions">
+        <button class="btn-ghost" id="wp-cancel" type="button">取消</button>
+        <button class="btn-primary" type="submit">保存日记并点亮今天 ☆</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- 相册上传弹窗 -->
+  <div class="modal-backdrop" id="upload-photo-modal" hidden role="dialog" aria-modal="true" aria-labelledby="upload-photo-heading">
+    <form class="modal-card glass-panel" id="upload-photo-form">
+      <button class="modal-close" id="upload-photo-close" type="button" aria-label="关闭上传照片弹窗">✕</button>
+      <h2 class="modal-title" id="upload-photo-heading">上传照片到时光相册 ✦</h2>
+      <div class="form-grid">
+        <div class="form-field form-field-full">
+          <label class="upload-dropzone" id="up-dropzone">
+            <input id="up-file" type="file" accept="image/*" />
+            <p class="upload-hint"><strong>点击挑选照片</strong> 或拖拽图片到此处（自动压缩优化）</p>
+            <div class="upload-preview" id="up-preview" hidden>
+              <img id="up-preview-img" src="" alt="待上传照片预览" />
+              <span class="upload-meta" id="up-preview-meta"></span>
+            </div>
+          </label>
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="up-caption">照片说明</label>
+          <input class="form-input" id="up-caption" type="text" maxlength="80" placeholder="写一句当时看到的风景…" required />
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="up-date">拍摄日期</label>
+          <input class="form-input" id="up-date" type="text" maxlength="16" placeholder="2026.12" />
+        </div>
+      </div>
+      <div class="modal-foot-actions">
+        <button class="btn-ghost" id="up-cancel" type="button">取消</button>
+        <button class="btn-primary" type="submit">放进相册 ☆</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- 站长工作台弹窗 -->
+  <div class="modal-backdrop" id="admin-modal" hidden role="dialog" aria-modal="true" aria-labelledby="admin-heading">
+    <div class="modal-card glass-panel">
+      <button class="modal-close" id="admin-close" type="button" aria-label="关闭站长工作台">✕</button>
+      <h2 class="modal-title" id="admin-heading">站长工作台 ⚙</h2>
+
+      <form id="admin-profile-form">
+        <div class="admin-section">
+          <h3 class="admin-subtitle">个人资料与「此刻 Now」</h3>
+          <div class="form-grid">
+            <div class="form-field">
+              <label class="form-label" for="ad-name">昵称</label>
+              <input class="form-input" id="ad-name" type="text" maxlength="20" />
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="ad-en">英文名</label>
+              <input class="form-input" id="ad-en" type="text" maxlength="24" />
+            </div>
+            <div class="form-field form-field-full">
+              <label class="form-label" for="ad-tagline">主标语</label>
+              <input class="form-input" id="ad-tagline" type="text" maxlength="50" />
+            </div>
+            <div class="form-field form-field-full">
+              <label class="form-label" for="ad-subtitle">副标题</label>
+              <input class="form-input" id="ad-subtitle" type="text" maxlength="80" />
+            </div>
+            <div class="form-field form-field-full">
+              <label class="form-label" for="ad-bio">简介</label>
+              <textarea class="form-textarea" id="ad-bio" rows="3"></textarea>
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="ad-loc">所在位置与天气</label>
+              <input class="form-input" id="ad-loc" type="text" />
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="ad-listen">在听</label>
+              <input class="form-input" id="ad-listen" type="text" />
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="ad-read">在读</label>
+              <input class="form-input" id="ad-read" type="text" />
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="ad-watch">在看</label>
+              <input class="form-input" id="ad-watch" type="text" />
+            </div>
+            <div class="form-field form-field-full">
+              <label class="form-label" for="ad-learn">在学</label>
+              <input class="form-input" id="ad-learn" type="text" />
+            </div>
+          </div>
+          <div style="margin-top:14px;display:flex;justify-content:flex-end;">
+            <button class="btn-primary btn-sm" type="submit">保存资料与此刻状态</button>
+          </div>
+        </div>
+      </form>
+
+      <div class="admin-section">
+        <h3 class="admin-subtitle">首屏壁纸预览（本地即时生效）</h3>
+        <div class="admin-btn-row">
+          <label class="btn-ghost btn-sm" style="cursor:pointer;">
+            <span>选择本地图片临时换壁纸</span>
+            <input id="ad-hero-file" type="file" accept="image/*" style="display:none;" />
+          </label>
+          <button class="btn-ghost btn-sm" id="ad-hero-reset" type="button">恢复默认暗夜少女壁纸</button>
+        </div>
+      </div>
+
+      <div class="admin-section">
+        <h3 class="admin-subtitle">同步到 GitHub 与数据备份</h3>
+        <p class="guestbook-hint" style="margin-bottom:12px;">
+          你在网页里新增的日记、照片和资料默认保存在当前浏览器中；点击下方「导出 data.js」下载文件并覆盖仓库里的 <code>js/data.js</code>，推送后所有访客都能看见。
+        </p>
+        <div class="admin-btn-row">
+          <button class="btn-primary btn-sm" id="ad-export-js" type="button">导出 data.js（同步上线用）</button>
+          <button class="btn-ghost btn-sm" id="ad-export-json" type="button">导出 JSON 备份</button>
+          <label class="btn-ghost btn-sm" style="cursor:pointer;">
+            <span>导入 JSON 备份</span>
+            <input id="ad-import-json" type="file" accept="application/json,.json" style="display:none;" />
+          </label>
+          <button class="btn-danger btn-sm" id="ad-reset-all" type="button">清空本地所有修改</button>
+        </div>
+      </div>
     </div>
   </div>
 
