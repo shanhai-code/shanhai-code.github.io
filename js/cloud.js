@@ -12,10 +12,11 @@
 
   const CLIENT_ID_KEY = "shanhai_client_id";
   const MAX_DOC_BYTES = 900 * 1024;
-  const OP_TIMEOUT_MS = 8000;
+  const OP_TIMEOUT_MS = 15000;
 
   let db = null;
   let status = "connecting"; // 'connecting' | 'online' | 'offline'
+  let lastError = null;
   let statusListener = null;
   let unsubscribers = [];
   let connectTimer = null;
@@ -81,6 +82,9 @@
         firebase.initializeApp(FIREBASE_CONFIG);
       }
       db = firebase.firestore();
+      try {
+        db.settings({ experimentalAutoDetectLongPolling: true });
+      } catch (_) {}
       return db;
     } catch (_) {
       setStatus("offline");
@@ -121,10 +125,14 @@
       setStatus("online");
     };
 
-    const handleErr = () => {
+    const handleErr = (err) => {
       if (connectTimer) {
         clearTimeout(connectTimer);
         connectTimer = null;
+      }
+      lastError = err || null;
+      if (err) {
+        console.warn("[SITE_CLOUD]", err.code || "", err.message || err);
       }
       setStatus("offline");
     };
@@ -354,6 +362,7 @@
     getClientId,
     isOnline,
     getStatus: () => status,
+    getLastError: () => lastError,
     startRealtime,
     addGuestbook,
     deleteGuestbook,

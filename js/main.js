@@ -54,6 +54,16 @@
     showToast("浏览器本地存储空间已满，请适当删除旧图片或导出备份。", true);
   }
 
+  function getCloudFailPrefix(err) {
+    if (err && err.code === "permission-denied") {
+      return "云端写入被安全规则拒绝，";
+    }
+    if (err && err.message === "CLOUD_TIMEOUT") {
+      return "云端响应超时，";
+    }
+    return "当前离线或云端暂不可用，";
+  }
+
   function todayISO() {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -853,6 +863,7 @@
     const submitBtn = e.target.querySelector('button[type="submit"]');
     if (submitBtn) submitBtn.disabled = true;
 
+    let cloudFailMsg = "";
     if (cloud && cloud.isOnline()) {
       try {
         await cloud.addPost(post);
@@ -862,11 +873,13 @@
         if (submitBtn) submitBtn.disabled = false;
         return;
       } catch (err) {
+        console.warn("[SITE_CLOUD write failed]", err);
         if (err && err.message && err.message.includes("体积过大")) {
           showToast(err.message, true);
           if (submitBtn) submitBtn.disabled = false;
           return;
         }
+        cloudFailMsg = getCloudFailPrefix(err);
       }
     }
 
@@ -878,7 +891,7 @@
       renderDiaryTags();
       renderPosts(true);
       renderHeatmap();
-      showToast("当前离线，日记已保存在本机 ☆");
+      showToast((cloudFailMsg || "当前离线，") + "日记已保存在本机 ☆", Boolean(cloudFailMsg));
     }
     if (submitBtn) submitBtn.disabled = false;
   });
@@ -924,6 +937,7 @@
     const submitBtn = e.target.querySelector('button[type="submit"]');
     if (submitBtn) submitBtn.disabled = true;
 
+    let cloudFailMsg = "";
     if (cloud && cloud.isOnline()) {
       try {
         await cloud.addPhoto({ src: draftUploadImg, caption, date });
@@ -932,11 +946,13 @@
         if (submitBtn) submitBtn.disabled = false;
         return;
       } catch (err) {
+        console.warn("[SITE_CLOUD write failed]", err);
         if (err && err.message && err.message.includes("体积过大")) {
           showToast(err.message, true);
           if (submitBtn) submitBtn.disabled = false;
           return;
         }
+        cloudFailMsg = getCloudFailPrefix(err);
       }
     }
 
@@ -944,7 +960,7 @@
       baseSite = store.getMergedSite();
       closeModal(uploadModal);
       renderAlbum(true);
-      showToast("当前离线，照片已保存在本机相册 ✦");
+      showToast((cloudFailMsg || "当前离线，") + "照片已保存在本机相册 ✦", Boolean(cloudFailMsg));
     }
     if (submitBtn) submitBtn.disabled = false;
   });
@@ -999,6 +1015,7 @@
       replies: []
     };
 
+    let cloudFailMsg = "";
     if (cloud && cloud.isOnline()) {
       try {
         await cloud.addGuestbook(entry);
@@ -1006,14 +1023,17 @@
         showToast("已发布到星夜云端，所有设备实时可见 ☆");
         if (submitBtn) submitBtn.disabled = false;
         return;
-      } catch (_) {}
+      } catch (err) {
+        console.warn("[SITE_CLOUD write failed]", err);
+        cloudFailMsg = getCloudFailPrefix(err);
+      }
     }
 
     if (store.addGuestbook(entry, onStorageQuotaError)) {
       baseSite = store.getMergedSite();
       textEl.value = "";
       renderGuestbook(true);
-      showToast("当前未连上云端，已暂存到本机浏览器 ☆");
+      showToast((cloudFailMsg || "当前未连上云端，") + "已暂存到本机浏览器 ☆", Boolean(cloudFailMsg));
     }
     if (submitBtn) submitBtn.disabled = false;
   });
@@ -1078,7 +1098,13 @@
         renderNow();
         showToast("个人资料与此刻状态已同步到云端 ✦");
         return;
-      } catch (_) {}
+      } catch (err) {
+        console.warn("[SITE_CLOUD write failed]", err);
+        renderProfile();
+        renderNow();
+        showToast(getCloudFailPrefix(err) + "已保存在本机 ✦", true);
+        return;
+      }
     }
 
     renderProfile();
