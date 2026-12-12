@@ -1,6 +1,25 @@
 /* 本地持久化、图片压缩、数据合并与导出工具 */
 (function () {
   const STORAGE_KEY = "shanhai_site_v2";
+  const ADMIN_MODE_KEY = "shanhai_admin_mode";
+
+  function isAdminMode() {
+    try {
+      return localStorage.getItem(ADMIN_MODE_KEY) === "1";
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function setAdminMode(enabled) {
+    try {
+      if (enabled) localStorage.setItem(ADMIN_MODE_KEY, "1");
+      else localStorage.removeItem(ADMIN_MODE_KEY);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
 
   function defaultState() {
     return {
@@ -112,6 +131,69 @@
           const dataUrl = canvas.toDataURL("image/jpeg", quality || 0.78);
           const sizeKB = Math.max(1, Math.round((dataUrl.length * 0.75) / 1024));
           resolve({ dataUrl, sizeKB, width: nw, height: nh });
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function compressImageToBudget(file, maxSide, maxKB, options) {
+    const opts = options || {};
+    return new Promise((resolve, reject) => {
+      if (!file || !file.type || !file.type.startsWith("image/")) {
+        reject(new Error("请选择图片文件"));
+        return;
+      }
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("读取图片失败"));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error("解析图片失败"));
+        img.onload = () => {
+          const w = img.naturalWidth || img.width;
+          const h = img.naturalHeight || img.height;
+          let sx = 0, sy = 0, sw = w, sh = h;
+          if (opts.square) {
+            const side = Math.min(w, h);
+            sx = Math.floor((w - side) / 2);
+            sy = Math.floor((h - side) / 2);
+            sw = side;
+            sh = side;
+          }
+
+          let curMaxSide = maxSide || 1200;
+          const qualities = [0.78, 0.68, 0.58, 0.48, 0.38];
+          let best = null;
+
+          for (let attempt = 0; attempt < qualities.length; attempt++) {
+            const q = qualities[attempt];
+            let nw, nh;
+            if (opts.square) {
+              nw = Math.min(sw, curMaxSide);
+              nh = nw;
+            } else {
+              const maxDim = Math.max(sw, sh);
+              const scale = maxDim > curMaxSide ? curMaxSide / maxDim : 1;
+              nw = Math.max(1, Math.round(sw * scale));
+              nh = Math.max(1, Math.round(sh * scale));
+            }
+
+            const canvas = document.createElement("canvas");
+            canvas.width = nw;
+            canvas.height = nh;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, sx, sy, sw, sh, 0, 0, nw, nh);
+
+            const dataUrl = canvas.toDataURL("image/jpeg", q);
+            const sizeKB = Math.max(1, Math.round((dataUrl.length * 0.75) / 1024));
+            best = { dataUrl, sizeKB, width: nw, height: nh };
+            if (!maxKB || sizeKB <= maxKB) break;
+            if (!opts.square && attempt >= 1) {
+              curMaxSide = Math.max(320, Math.round(curMaxSide * 0.8));
+            }
+          }
+          resolve(best);
         };
         img.src = reader.result;
       };
@@ -263,6 +345,9 @@
   window.SITE_STORE = {
     getMergedSite,
     compressImageFile,
+    compressImageToBudget,
+    isAdminMode,
+    setAdminMode,
     addPost,
     deletePost,
     addPhoto,

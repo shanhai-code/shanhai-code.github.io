@@ -54,6 +54,9 @@
         <a href="#footprints" class="nav-link" data-section="footprints">
           <span>足迹</span><span class="nav-dot" aria-hidden="true"></span>
         </a>
+        <a href="#wishes" class="nav-link" data-section="wishes">
+          <span>许愿</span><span class="nav-dot" aria-hidden="true"></span>
+        </a>
         <a href="#guestbook" class="nav-link" data-section="guestbook">
           <span>留言</span><span class="nav-dot" aria-hidden="true"></span>
         </a>
@@ -83,6 +86,7 @@
       <a href="#diary" class="mobile-link" data-section="diary">日记</a>
       <a href="#album" class="mobile-link" data-section="album">相册</a>
       <a href="#footprints" class="mobile-link" data-section="footprints">足迹</a>
+      <a href="#wishes" class="mobile-link" data-section="wishes">许愿</a>
       <a href="#guestbook" class="mobile-link" data-section="guestbook">留言</a>
       <a href="#about" class="mobile-link" data-section="about">关于</a>
     </div>
@@ -102,6 +106,7 @@
       </div>
       <div class="hero-vignette" aria-hidden="true"></div>
       <canvas id="stars" aria-hidden="true"></canvas>
+      <div class="danmaku-layer" id="danmaku-layer" aria-hidden="true"></div>
       <div class="hero-fade" aria-hidden="true"></div>
 
       <div class="hero-content">
@@ -117,6 +122,7 @@
             <span>星夜留言</span>
             <span aria-hidden="true">☆</span>
           </a>
+          <button class="hero-cta hero-cta-danmaku" id="danmaku-toggle" type="button">🌠 星夜弹幕：开</button>
         </div>
       </div>
 
@@ -192,11 +198,26 @@
 
     <!-- 足迹 -->
     <section id="footprints" class="section container">
-      <div class="section-head reveal">
-        <h2 class="section-title">足迹 <span>Footprints</span></h2>
-        <p class="section-desc">沿着时间线散步，每一站都留下一颗亮着的小星点。</p>
+      <div class="section-head section-head-row reveal">
+        <div>
+          <h2 class="section-title">足迹 <span>Footprints</span></h2>
+          <p class="section-desc">沿着时间线散步，每一站都留下一颗亮着的小星点。</p>
+        </div>
+        <button class="btn-primary" id="open-footprint-btn" type="button">＋ 记录足迹</button>
       </div>
       <ol class="timeline" id="timeline-list"></ol>
+    </section>
+
+    <!-- 星夜许愿瓶 -->
+    <section id="wishes" class="section container">
+      <div class="section-head section-head-row reveal">
+        <div>
+          <h2 class="section-title">许愿瓶 <span>Wishes</span></h2>
+          <p class="section-desc">折一颗星放进夜空里，跨设备实时同步，路过的旅人也可以为你加持星光。</p>
+        </div>
+        <button class="btn-primary" id="open-wish-btn" type="button">✨ 放飞许愿星</button>
+      </div>
+      <div class="wishes-grid" id="wishes-grid"></div>
     </section>
 
     <!-- 星夜留言板 -->
@@ -282,6 +303,8 @@
         <span>Made with <span class="star-accent">☆</span> under the night sky</span>
         <span class="sep" aria-hidden="true">·</span>
         <span>最后更新：<time id="footer-updated">2026-12-10</time></span>
+        <span class="sep" aria-hidden="true">·</span>
+        <span>✦ 已有 <strong id="footer-visits">--</strong> 位旅人路过</span>
       </div>
       <button class="back-top" id="back-to-top" type="button" aria-label="回到顶部">
         <span>回到顶部 ↑</span>
@@ -330,17 +353,31 @@
       <h2 class="modal-title" id="modal-post-title"></h2>
       <img class="modal-post-img" id="modal-post-img" src="" alt="" hidden />
       <div class="modal-body" id="modal-post-body"></div>
-      <div class="modal-foot-actions" id="modal-post-actions" hidden>
-        <button class="btn-danger btn-sm" id="modal-post-delete" type="button">删除这篇本地日记</button>
+      <div class="modal-foot-actions" id="modal-post-actions">
+        <button class="guest-action-btn" id="modal-post-like" type="button" hidden>❤️ 0</button>
+        <div style="display:flex;gap:8px;margin-left:auto;">
+          <button class="btn-ghost btn-sm" id="modal-post-edit" type="button" hidden>✏️ 编辑</button>
+          <button class="btn-danger btn-sm" id="modal-post-delete" type="button" hidden>删除日记</button>
+        </div>
+      </div>
+      <div class="post-comments" id="modal-post-comments-wrap" hidden>
+        <h3 class="post-comments-title">星夜评论 ✦</h3>
+        <div class="post-comments-list" id="modal-post-comments"></div>
+        <form class="guest-reply-form" id="modal-post-comment-form" style="margin-top:12px;">
+          <input id="modal-post-comment-author" type="text" maxlength="20" placeholder="你的昵称" style="max-width:130px;" required />
+          <input id="modal-post-comment-text" type="text" maxlength="200" placeholder="写一句读后感…" required />
+          <button class="btn-primary btn-sm" type="submit">发送</button>
+        </form>
       </div>
     </div>
   </div>
 
-  <!-- 写日记弹窗 -->
+  <!-- 写日记 / 编辑日记弹窗 -->
   <div class="modal-backdrop" id="write-post-modal" hidden role="dialog" aria-modal="true" aria-labelledby="write-post-heading">
     <form class="modal-card glass-panel" id="write-post-form">
       <button class="modal-close" id="write-post-close" type="button" aria-label="关闭写日记弹窗">✕</button>
       <h2 class="modal-title" id="write-post-heading">写一篇新日记 ✦</h2>
+      <input type="hidden" id="wp-edit-id" value="" />
       <div class="form-grid">
         <div class="form-field form-field-full">
           <label class="form-label" for="wp-title">标题</label>
@@ -379,7 +416,13 @@
           <textarea class="form-textarea" id="wp-content" rows="5" placeholder="记下今天的微风、光影与小事…" required></textarea>
         </div>
         <div class="form-field form-field-full">
-          <span class="form-label">可选配图（自动压缩保存在本地）</span>
+          <label class="toggle-row" for="wp-pinned">
+            <input id="wp-pinned" type="checkbox" />
+            <span>📌 置顶这篇日记到列表最上方</span>
+          </label>
+        </div>
+        <div class="form-field form-field-full">
+          <span class="form-label">可选配图（自动压缩并实时同步到云端）</span>
           <label class="upload-dropzone" id="wp-dropzone">
             <input id="wp-image" type="file" accept="image/*" />
             <p class="upload-hint">点击选择图片，或把图片拖到这里</p>
@@ -392,12 +435,12 @@
       </div>
       <div class="modal-foot-actions">
         <button class="btn-ghost" id="wp-cancel" type="button">取消</button>
-        <button class="btn-primary" type="submit">保存日记并点亮今天 ☆</button>
+        <button class="btn-primary" id="wp-submit-btn" type="submit">保存日记并点亮今天 ☆</button>
       </div>
     </form>
   </div>
 
-  <!-- 相册上传弹窗 -->
+  <!-- 相册上传弹窗（支持多图批量） -->
   <div class="modal-backdrop" id="upload-photo-modal" hidden role="dialog" aria-modal="true" aria-labelledby="upload-photo-heading">
     <form class="modal-card glass-panel" id="upload-photo-form">
       <button class="modal-close" id="upload-photo-close" type="button" aria-label="关闭上传照片弹窗">✕</button>
@@ -405,10 +448,10 @@
       <div class="form-grid">
         <div class="form-field form-field-full">
           <label class="upload-dropzone" id="up-dropzone">
-            <input id="up-file" type="file" accept="image/*" />
-            <p class="upload-hint"><strong>点击挑选照片</strong> 或拖拽图片到此处（自动压缩优化）</p>
+            <input id="up-file" type="file" accept="image/*" multiple />
+            <p class="upload-hint"><strong>点击挑选照片</strong> 或拖拽图片到此处（支持一次多选最多 6 张，自动压缩同步）</p>
             <div class="upload-preview" id="up-preview" hidden>
-              <img id="up-preview-img" src="" alt="待上传照片预览" />
+              <div class="multi-preview-grid" id="up-preview-grid"></div>
               <span class="upload-meta" id="up-preview-meta"></span>
             </div>
           </label>
@@ -423,8 +466,66 @@
         </div>
       </div>
       <div class="modal-foot-actions">
+        <span class="upload-meta" id="up-progress" style="margin-right:auto;" hidden></span>
         <button class="btn-ghost" id="up-cancel" type="button">取消</button>
-        <button class="btn-primary" type="submit">放进相册 ☆</button>
+        <button class="btn-primary" id="up-submit-btn" type="submit">放进相册 ☆</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- 记录足迹弹窗 -->
+  <div class="modal-backdrop" id="footprint-modal" hidden role="dialog" aria-modal="true" aria-labelledby="footprint-heading">
+    <form class="modal-card glass-panel" id="footprint-form">
+      <button class="modal-close" id="footprint-close" type="button" aria-label="关闭足迹弹窗">✕</button>
+      <h2 class="modal-title" id="footprint-heading">点亮一站新足迹 ✦</h2>
+      <div class="form-grid">
+        <div class="form-field">
+          <label class="form-label" for="fp-date">时间</label>
+          <input class="form-input" id="fp-date" type="text" maxlength="16" placeholder="2026.12" required />
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="fp-place">地点或事件</label>
+          <input class="form-input" id="fp-place" type="text" maxlength="40" placeholder="例如：海边跨年烟火" required />
+        </div>
+        <div class="form-field form-field-full">
+          <label class="form-label" for="fp-note">一句话记录</label>
+          <textarea class="form-textarea" id="fp-note" rows="3" maxlength="140" placeholder="当时发生了什么值得记住的小事…" required></textarea>
+        </div>
+      </div>
+      <div class="modal-foot-actions">
+        <button class="btn-ghost" id="fp-cancel" type="button">取消</button>
+        <button class="btn-primary" type="submit">同步到足迹 ☆</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- 放飞许愿星弹窗 -->
+  <div class="modal-backdrop" id="wish-modal" hidden role="dialog" aria-modal="true" aria-labelledby="wish-heading">
+    <form class="modal-card glass-panel" id="wish-form">
+      <button class="modal-close" id="wish-close" type="button" aria-label="关闭许愿弹窗">✕</button>
+      <h2 class="modal-title" id="wish-heading">折一颗星夜许愿星 ✨</h2>
+      <div class="form-grid">
+        <div class="form-field">
+          <label class="form-label" for="wish-author">许愿人</label>
+          <input class="form-input" id="wish-author" type="text" maxlength="20" placeholder="你的名字" required />
+        </div>
+        <div class="form-field">
+          <span class="form-label">星光颜色</span>
+          <div class="emoji-picker" id="wish-color-picker">
+            <button type="button" class="emoji-btn active" data-color="cyan" title="霓虹青">💠</button>
+            <button type="button" class="emoji-btn" data-color="gold" title="星芒金">🌟</button>
+            <button type="button" class="emoji-btn" data-color="pink" title="樱花粉">🌸</button>
+            <button type="button" class="emoji-btn" data-color="violet" title="星云紫">🔮</button>
+          </div>
+        </div>
+        <div class="form-field form-field-full">
+          <label class="form-label" for="wish-text">写下愿望</label>
+          <textarea class="form-textarea" id="wish-text" rows="3" maxlength="180" placeholder="希望明年也能看到这么好看的星空…" required></textarea>
+        </div>
+      </div>
+      <div class="modal-foot-actions">
+        <button class="btn-ghost" id="wish-cancel" type="button">取消</button>
+        <button class="btn-primary" type="submit">放飞许愿星 ✨</button>
       </div>
     </form>
   </div>
@@ -487,14 +588,29 @@
       </form>
 
       <div class="admin-section">
-        <h3 class="admin-subtitle">首屏壁纸预览（本地即时生效）</h3>
+        <h3 class="admin-subtitle">头像与首屏壁纸（云端实时同步所有设备）</h3>
+        <div class="admin-btn-row" style="margin-bottom:10px;">
+          <label class="btn-primary btn-sm" style="cursor:pointer;">
+            <span>上传自定义头像</span>
+            <input id="ad-avatar-file" type="file" accept="image/*" style="display:none;" />
+          </label>
+          <button class="btn-ghost btn-sm" id="ad-avatar-reset" type="button">恢复默认头像</button>
+        </div>
         <div class="admin-btn-row">
-          <label class="btn-ghost btn-sm" style="cursor:pointer;">
-            <span>选择本地图片临时换壁纸</span>
+          <label class="btn-primary btn-sm" style="cursor:pointer;">
+            <span>上传更换首屏壁纸</span>
             <input id="ad-hero-file" type="file" accept="image/*" style="display:none;" />
           </label>
           <button class="btn-ghost btn-sm" id="ad-hero-reset" type="button">恢复默认暗夜少女壁纸</button>
         </div>
+      </div>
+
+      <div class="admin-section">
+        <h3 class="admin-subtitle">站长管理模式（跨设备管理内容）</h3>
+        <label class="toggle-row" for="ad-admin-mode">
+          <input id="ad-admin-mode" type="checkbox" />
+          <span>开启站长管理模式（可在任意设备编辑/删除云端日记、照片、足迹、心愿与留言）</span>
+        </label>
       </div>
 
       <div class="admin-section">
@@ -523,7 +639,10 @@
       <img id="lightbox-img" src="" alt="" />
       <figcaption class="lightbox-caption">
         <span id="lightbox-text"></span>
-        <span class="lightbox-counter" id="lightbox-counter"></span>
+        <div style="display:inline-flex;align-items:center;gap:12px;">
+          <button class="guest-action-btn" id="lightbox-like" type="button" hidden>♥ 0</button>
+          <span class="lightbox-counter" id="lightbox-counter"></span>
+        </div>
       </figcaption>
     </figure>
     <button class="lightbox-nav next" id="lightbox-next" type="button" aria-label="下一张">›</button>
